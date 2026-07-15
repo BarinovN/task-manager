@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: tm-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - tm-network
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    container_name: tm-auth-service
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - MONGO_URI=mongodb://mongodb:27017/auth_db
+      - JWT_SECRET=dev_secret_key
+      - ADMIN_EMAIL=admin@tm.com
+      - ADMIN_PASSWORD=admin1
+    depends_on:
+      - mongodb
+    networks:
+      - tm-network
+
+  kanban-service:
+    build:
+      context: ./kanban-service
+      dockerfile: Dockerfile
+    container_name: tm-kanban-service
+    ports:
+      - "5002:5002"
+    environment:
+      - PORT=5002
+      - MONGO_URI=mongodb://mongodb:27017/kanban_db
+      - AUTH_SERVICE_URL=http://auth-service:5001
+    depends_on:
+      - mongodb
+    networks:
+      - tm-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tm-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_AUTH_URL=http://localhost:5001
+      - REACT_APP_KANBAN_URL=http://localhost:5002
+    depends_on:
+      - auth-service
+      - kanban-service
+    networks:
+      - tm-network
+
+volumes:
+  mongo_data:
+
+networks:
+  tm-network:
+    driver: bridge
